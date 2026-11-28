@@ -1,10 +1,10 @@
 # Nest Monorepo Template
 
-基于 pnpm workspace 的全栈 monorepo 脚手架，内置 NestJS + React 19 + Prisma 7 + Tailwind 4，开箱即用。
+基于 pnpm workspace 的全栈 monorepo 脚手架，内置 NestJS + React 19 + Prisma 8 + Tailwind 4，开箱即用。
 
 ## ✨ 特性
 
-- 🚀 **现代技术栈**：Node.js 22 + TypeScript 5.8 + SWC 极速编译
+- 🚀 **现代技术栈**：Node.js 24 + TypeScript 6.0 + SWC 极速编译
 - 📦 **Monorepo 架构**：pnpm workspace + TypeScript Project References 增量构建
 - 🎨 **样式系统**：Tailwind 4 + 共享设计 Token + shadcn 风格组件库
 - 🔄 **全栈共享**：API 类型契约、HTTP 客户端、工具函数前后端复用
@@ -13,27 +13,27 @@
 
 ## 技术栈
 
-| 层级        | 技术                          | 版本    |
-| ----------- | ----------------------------- | ------- |
-| 包管理      | pnpm workspace                | 11      |
-| 运行时      | Node.js                       | ≥ 22.12 |
-| 语言        | TypeScript                    | 5.8     |
-| 后端框架    | NestJS                        | 11      |
-| 编译器      | SWC                           | -       |
-| ORM         | Prisma                        | 7       |
-| 数据库      | PostgreSQL                    | -       |
-| 日志        | nestjs-pino + pino            | -       |
-| 前端框架    | React                         | 19      |
-| 构建工具    | Vite                          | 8       |
-| 样式框架    | Tailwind CSS                  | 4       |
-| 前端编译    | React Compiler (Babel plugin) | -       |
-| HTTP 客户端 | Alova                         | 3       |
-| 代码检查    | oxlint                        | -       |
-| 代码格式化  | Prettier                      | 3       |
+| 层级        | 技术                          | 版本 |
+| ----------- | ----------------------------- | ---- |
+| 包管理      | pnpm workspace                | 11   |
+| 运行时      | Node.js                       | ≥ 24 |
+| 语言        | TypeScript                    | 6.0  |
+| 后端框架    | NestJS                        | 12   |
+| 编译器      | SWC                           | -    |
+| ORM         | Prisma                        | 8    |
+| 数据库      | PostgreSQL                    | -    |
+| 日志        | nestjs-pino + pino            | -    |
+| 前端框架    | React                         | 19   |
+| 构建工具    | Vite                          | 8    |
+| 样式框架    | Tailwind CSS                  | 4    |
+| 前端编译    | React Compiler (Babel plugin) | -    |
+| HTTP 客户端 | Alova                         | 3    |
+| 代码检查    | oxlint                        | -    |
+| 代码格式化  | Prettier                      | 3    |
 
 ## 前置要求
 
-- [Node.js](https://nodejs.org/) ≥ 22.12
+- [Node.js](https://nodejs.org/) ≥ 24
 - [pnpm](https://pnpm.io/) ≥ 11（`corepack enable`）
 - [PostgreSQL](https://www.postgresql.org/) 数据库实例
 
@@ -44,7 +44,7 @@ nest_monorepo/
 ├── apps/
 │   ├── server/                  # NestJS 后端服务
 │   │   ├── prisma/
-│   │   │   └── schema.prisma    # 数据库模型定义
+│   │   │   └── contract.prisma  # 数据契约（PSL）定义
 │   │   ├── src/
 │   │   │   ├── auth/             # 登录 / JWT 认证模块
 │   │   │   ├── config/           # 环境变量集中校验
@@ -53,14 +53,14 @@ nest_monorepo/
 │   │   │   ├── health/           # 健康检查（terminus + DB 探活）
 │   │   │   ├── interceptors/     # 响应转换拦截器
 │   │   │   ├── logger/           # 结构化日志（nestjs-pino）
-│   │   │   ├── prisma/           # PrismaClient 封装（@Global 模块）
+│   │   │   ├── prisma/           # Prisma 8 客户端封装（@Global 模块）
 │   │   │   ├── qiniu/            # 七牛对象存储（可选功能）
 │   │   │   ├── users/            # 示例业务模块
 │   │   │   ├── app.module.ts     # 根模块
 │   │   │   ├── bootstrap.ts      # 应用配置（全局 logger / 前缀 / CORS / Swagger）
 │   │   │   └── main.ts           # 入口
 │   │   ├── .env.example         # 环境变量模板
-│   │   └── prisma.config.ts     # Prisma 7 动态配置
+│   │   └── prisma.config.ts     # Prisma 8 契约 / 连接配置
 │   │
 │   └── web-admin/               # React 前端（管理后台）
 │       ├── src/
@@ -245,9 +245,9 @@ import { createHttp } from '@app/shared/http';
 const users = await http.get<UserDTO[]>('/users');
 ```
 
-### 🗄️ Prisma 7 配置
+### 🗄️ Prisma 8 契约配置
 
-Prisma 7 不再在 `schema.prisma` 中通过 `env()` 读取 URL，而是通过 `prisma.config.ts` 动态注入，支持更灵活的多环境切换。
+Prisma 8 用 `prisma/contract.prisma` 描述数据契约，连接串在 `prisma.config.ts` 中注入；`prisma contract emit` 产出 `contract.json` + `contract.d.ts`（均需提交），运行时的 `postgres()` 客户端由 `contractFromJson` 校验后创建。
 
 `PrismaModule` 标记为 `@Global()`，所有业务模块可直接注入 `PrismaService`，无需重复 import。
 
@@ -307,11 +307,14 @@ mkdir apps/server/src/posts
 ```bash
 cd apps/server
 
-# 修改 schema.prisma 后创建迁移
-pnpm migrate:create --name add_posts_table
+# 修改 prisma/contract.prisma 后重新产出契约（contract.json + contract.d.ts）
+pnpm db:emit
 
-# 开发环境自动执行迁移，生产环境需手动执行
-pnpm prisma migrate deploy
+# 生成可审查的迁移计划
+pnpm migrate:create
+
+# 应用迁移（按迁移图推进数据库）
+pnpm migrate:apply
 ```
 
 ## 常见问题
@@ -350,7 +353,7 @@ A: 当前设置为 `private: true`，如需发布到 npm，移除 private 字段
 - [ ] server 生产镜像（Dockerfile + pnpm deploy，dev 库已由 compose 覆盖）
 - [ ] E2E 测试（CLAUDE.md 明示当前无 test runner）
 
-注：本模板由短链项目裁剪而来，只保留通用基础设施与示例模块（用户管理 / JWT 登录 / 七牛存储）。`prisma/schema.prisma` 仅有 `User` 表，业务功能请按新项目需要自行扩展。
+注：本模板由短链项目裁剪而来，只保留通用基础设施与示例模块（用户管理 / JWT 登录 / 七牛存储）。`prisma/contract.prisma` 仅有 `User` 表，业务功能请按新项目需要自行扩展。
 
 ## 许可证
 

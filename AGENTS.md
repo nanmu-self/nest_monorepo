@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 pnpm workspace monorepo template for full-stack admin services (general-purpose starter, cut from a short-link project). Runtime targets Node ≥ 24 (Prisma 8 hard requirement) and pnpm ≥ 11. Root package is `app`; workspaces live under `apps/*` and `packages/*`.
 
-- `apps/server` - NestJS 11 backend (`@app/server`), SWC-compiled, Prisma 8 (contract workflow) + PostgreSQL.
+- `apps/server` - NestJS 12 backend (`@app/server`), SWC-compiled, Prisma 8 (contract workflow) + PostgreSQL.
 - `apps/web-admin` - React 19 admin UI (`@app/web-admin`) built with Vite 8 and the React Compiler Babel plugin.
 - `packages/shared` - `@app/shared`, published via tsup + tsc into `dist/` and consumed as `workspace:*`. Uses **subpath exports** to keep framework-specific code isolated: root (`@app/shared`) exports framework-agnostic types/classes (`HttpError`, `ErrorCode` enum, API DTO types — `UserDTO`, `LoginRequest`, `LoginResponse`, `ApiResponse`, `UploadTokenResponse`); `@app/shared/http` exports the alova-based `createHttp` client. Server-side code that only needs shared types will not pull alova into its module graph.
 - `packages/config-tailwind` - `@app/config-tailwind`, Tailwind 4 design tokens (`@theme` + `@layer components`) bundled via tsup. Consumed as `@import '@app/config-tailwind/styles.css'` from the consumer's CSS entry; has no JS API beyond the empty `index.ts` placeholder.
@@ -42,10 +42,13 @@ Path alias `@/*` -> `./src/*` is configured per-project (`apps/server/tsconfig.j
 
 ### Server (`apps/server`)
 
+- **HTTP 适配器是 `@nestjs/platform-node` 的 `NodeAdapter`**（Nest 12 起比 Fastify 更快，直接跑在 `node:http` 上）：`main.ts` 里 `NestFactory.create(AppModule, new NodeAdapter(), ...)`，已移除 `@nestjs/platform-express` / `@types/express`。中间件仍是 connect 风格，但只保证 `NodeRequest` / `NodeResponse` 的 Express 兼容子集（`originalUrl`、`params`、`query`、`res.status/json/sendFile` 等）；新增中间件 / 异常过滤器不要用 Express 专有 API，全局过滤器 `AllExceptionFilter` 已改用 `NodeRequest` / `NodeResponse` 类型。
 - Entry is `src/main.ts`, which delegates to `setupApp()` in `src/bootstrap.ts`. **dotenv is NOT loaded here** — `@/config/env` loads it on its own (top of the module), so anywhere that imports `@/config/env` triggers the load regardless of import order. `setupApp` sets global prefix `api`, URI versioning with `defaultVersion: ['1', '2']` (so any route without `@Version()` is served under both `/api/v1` and `/api/v2`), CORS from `CORS_ORIGIN` (comma-split), and a `ValidationPipe` with `whitelist`, `transform`, `forbidNonWhitelisted`. Reuse `setupApp` if you add a second entry (e.g. tests).
 - Nest CLI uses the SWC builder (`nest-cli.json` -> `.swcrc`) with `legacyDecorator` + `decoratorMetadata` for Nest DI. If you add server-side decorators or reflection, keep those flags aligned in both `.swcrc` and `apps/server/tsconfig.json`.
 - Prisma is wrapped in `PrismaModule` (`src/prisma/prisma.module.ts`), marked `@Global()`. It does **not** provide `DATABASE_URL` — that env var is validated at startup by `@/config/env` (which throws if missing) and `PrismaService` imports the already-validated `DATABASE_URL` constant. Consumers inject `PrismaService` directly; do not re-import `PrismaModule` into feature modules.
 - **Prisma 8（contract 工作流）**：数据模型写在 `prisma/contract.prisma`（PSL，顶部必须 `// use prisma-next`）。没有 PrismaClient 类：`PrismaService` 用 `@prisma/orm-postgres/runtime` 的 `postgres()` 工厂创建客户端，`onModuleInit` 里 `connect()`。`PrismaService.orm` getter 返回 `client.orm.public`（即 Namespace），业务代码通过 `this.prisma.orm.User` 访问模型 Collection。查询写法：
+  - `postgres()` 的参数是 `{ contract, url }`：contract 必须先经 `contractFromJson<Contract>(contractJson)`（`@prisma/orm-postgres/static`）校验，rc.25 起不再接受旧写法 `contractJson`。
+  - `upsert()` 必须显式传 `conflictOn`（唯一键值），rc.25 起不再从 `update` 推断冲突目标。
   - `this.prisma.orm.User.where((u) => u.email.eq('test@example.com')).first()`
   - `this.prisma.orm.User.select('id', 'email').where((u) => u.email.like(`%search%`)).limit(10).offset(20).all()`
   - 终端方法：`.all()`（返回 AsyncIterableResult，可 await 得数组）、`.first()`（返回 Promise<Row | null>）等
@@ -53,7 +56,7 @@ Path alias `@/*` -> `./src/*` is configured per-project (`apps/server/tsconfig.j
   - 链式方法：`.where(...)`、`.select(...)`、`.orderBy(...)`、`.limit(...)`、`.offset(...)`、`.cursor(...)`、`.include(...)`
   - 操作符：`.eq()`, `.neq()`, `.gt()`, `.gte()`, `.lt()`, `.lte()`, `.like()`, `.ilike()`, `.in([...])`, `.isNull()`, `.isNotNull()`
   - 改契约后先 `pnpm db:emit` 再做迁移。
-- PSL 8 语法注意：原生类型写在类型位置（`VarChar(128)`、`Timestamptz(6)`，不是 `@db.VarChar`）；没有 `@updatedAt`；`VarChar(N)` 在 TS 侧是 branded string，写入处需 `as Varchar<N>` 断言；timestamptz 读出是 `Temporal.Instant`（不是 Date）。连接串与扩展在 `prisma.config.ts`（`definePrismaConfig` + `@prisma/orm-postgres/config`），该文件被排除在 tsconfig 之外（CLI 经 jiti 评估）。
+- PSL 8 语法注意：原生类型写在类型位置（`Varchar(128)`、`TimestamptzTemporal(6)`，不是 `@db.VarChar`；`VarChar` 已弃用、`Timestamptz` 在 rc.25 已移除——需要 Temporal 用 `TimestamptzTemporal(6)`，需要 ISO 文本 / JS Date 用 `TimestamptzString(6)` / `TimestamptzJsDate(6)`）；没有 `@updatedAt`；`Varchar(N)` 在 TS 侧是 branded string，写入处需 `as Varchar<N>` 断言；timestamptz 读出是 `Temporal.Instant`（不是 Date），运行时需要全局 `Temporal`（Node ≥ 26.8.2 自带，低版本需 `import 'temporal-polyfill/full/global'`）。连接串与扩展在 `prisma.config.ts`（`definePrismaConfig` + `@prisma/orm-postgres/config`），该文件被排除在 tsconfig 之外（CLI 经 jiti 评估）。
 - `prisma/contract.json` + `contract.d.ts` 是确定性产物，提交进版本控制；`prisma db update`（开发直改）会同步写数据库签名。`@nestjs/terminus` 的 `PrismaHealthIndicator` 依赖 v7 客户端已弃用，健康检查走 `HealthController` 里的自定义指标（`PrismaService.ping()`）。
 - Feature modules follow the `users/` shape: `*.module.ts`, `*.controller.ts`, `*.service.ts`, wired into `AppModule.imports`. Services select explicit columns to avoid leaking sensitive fields (see `UsersService.findAll` excluding `password_hash`) - preserve that habit when adding new tables.
 - `UsersService` 已支持分页（`page`/`pageSize`）与邮箱模糊搜索（`search`），前端 `UsersPage` 对应实现了搜索框、每页条数选择器和分页控件。新增列表接口时参考该形状。
@@ -87,9 +90,9 @@ Path alias `@/*` -> `./src/*` is configured per-project (`apps/server/tsconfig.j
 - **`useTableUrlState`（`src/hooks/use-table-url-state.ts`）** —— 把分页 / 搜索 / 列过滤映射到 URL query（`page` / `pageSize` / `filter`）。刷新、分享链接、前进后退都能还原视图。与上游实现的两点刻意差异：搜索走**防抖 + `replace: true`**（每次击键都 push 历史的话，点一次后退要按几十次）；翻页仍然 push。
   **一个页面只能调一次**——hook 内部有本地 state + 定时器，多处调用会出现多个定时器互相打架。列表页把结果透传给表格组件，参考 `pages/users/use-users-list.ts` → `users-table.tsx` 的切分。
 - **`components/data-table/`** —— `DataTableToolbar`（搜索 + 分面筛选 + 列显隐）、`DataTablePagination`（首/末页跳转 + 页码序列）、`DataTableColumnHeader`（排序列头菜单）、`DataTableBulkActions`（底部浮动批量条，含方向键/Home/End/Esc 导航与 `aria-live` 播报）。
-- **服务端分页写法**：`useReactTable` 必须开 `manualPagination: true` + 传 `pageCount`（由后端 `total` 换算）。不传的话 `table.getPageCount()` 会拿当前页的 10 行去算，分页控件永远显示「第 1 / 1 页」。
+- **服务端分页写法**：TanStack Table v9 的 `useTable` 必须开 `manualPagination: true` + 传 `pageCount`（由后端 `total` 换算）。不传的话 `table.getPageCount()` 会拿当前页的 10 行去算，分页控件永远显示「第 1 / 1 页」。
 - **搜索框是受控组件**：`searchValue` / `onSearchChange` 由 hook 提供，不走 `table.setGlobalFilter`（服务端过滤时浏览器里不该再过滤一遍）。
-- 列定义里的 `meta: { className }` 依赖 `src/types/tanstack-table.d.ts` 的 `ColumnMeta` 声明，新增列级 meta 字段要同步在那里补声明。
+- TanStack Table 已升到 v9（显式 feature 注册）：`src/components/data-table/features.ts` 集中声明 `dataTableFeatures`，表格 / 列 / 分页组件的类型都带 `DataTableFeatures` 泛型；新增 feature（或列级 meta 字段）只改这个文件，不再用 `declare module` 合并 `ColumnMeta`。v9 没有 `table.getState()`，状态从 `table.atoms.<slice>.get()`（或 `table.store.state`）读取。
 
 #### 主题（深色模式）
 
@@ -186,7 +189,7 @@ The following are **not yet implemented** and should not be assumed to exist:
 GitHub Actions workflow (`.github/workflows/ci.yml`) runs on push to `main` and pull requests:
 
 1. Setup pnpm (reads version from root `package.json` `packageManager` field)
-2. Setup Node.js 22
+2. Setup Node.js 24
 3. Install dependencies with `--frozen-lockfile` (triggers `postinstall` → `prisma contract emit`)
 4. Lint (`pnpm lint`)
 5. Format check (`pnpm format:check`)
