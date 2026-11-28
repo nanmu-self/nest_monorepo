@@ -2,7 +2,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { Badge } from '@app/ui';
 import type { UserDTO } from '@app/shared';
 
-import { DataTableColumnHeader } from '@/components/data-table';
+import { DataTableColumnHeader, type DataTableFeatures } from '@/components/data-table';
 import { LongText } from '@/components/long-text';
 
 /**
@@ -27,7 +27,7 @@ export const USERS_COLUMN_LABELS: Record<string, string> = {
  * 真正的 `onSortingChange` 走 table -> URL -> useWatcher -> 后端。
  * `enableSorting: false` 的列不给排序按钮，因为后端没实现对应排序。
  */
-export const usersColumns: ColumnDef<UserDTO>[] = [
+export const usersColumns: ColumnDef<DataTableFeatures, UserDTO>[] = [
   {
     accessorKey: 'id',
     header: ({ column }) => <DataTableColumnHeader column={column} title="ID" />,

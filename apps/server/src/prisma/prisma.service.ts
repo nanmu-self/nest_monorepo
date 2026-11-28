@@ -1,6 +1,7 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import postgres from '@prisma/orm-postgres/runtime';
 import type { PostgresClient } from '@prisma/orm-postgres/runtime';
+import { contractFromJson } from '@prisma/orm-postgres/static';
 import type { Contract } from '../../prisma/contract';
 import contractJson from '../../prisma/contract.json';
 import { DATABASE_URL } from '@/config/env';
@@ -29,7 +30,7 @@ import { DATABASE_URL } from '@/config/env';
 @Injectable()
 export class PrismaService implements OnModuleInit, OnModuleDestroy {
   readonly client: PostgresClient<Contract> = postgres<Contract>({
-    contractJson,
+    contract: contractFromJson<Contract>(contractJson),
     url: DATABASE_URL,
   });
 

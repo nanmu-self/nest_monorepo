@@ -14,6 +14,7 @@
 /* eslint-disable no-console -- CLI 脚本，console 是它的输出通道 */
 import 'dotenv/config';
 import postgres from '@prisma/orm-postgres/runtime';
+import { contractFromJson } from '@prisma/orm-postgres/static';
 import type { Contract } from './contract';
 import type { Varchar } from '@prisma/orm-postgres/target/codec-types';
 import contractJson from './contract.json';
@@ -37,7 +38,7 @@ async function main() {
   // 这里不复用 PrismaService 是因为 seed 跑在 Nest 容器之外，
   // 没有 DI；自己建一个最直接。
   const db = postgres<Contract>({
-    contractJson,
+    contract: contractFromJson<Contract>(contractJson),
     url: process.env['DATABASE_URL']!,
   });
   await db.connect();
@@ -52,6 +53,8 @@ async function main() {
           password_hash: password_hash as Varchar<255>,
         },
         update: {}, // 已存在则不动，避免覆盖用户改过的密码
+        // Prisma 8 的 upsert 不再从 update 推断冲突目标，必须显式给出唯一键
+        conflictOn: { email: seedUser.email as Varchar<128> },
       });
       console.log(`已同步种子用户: ${seedUser.email}`);
     }

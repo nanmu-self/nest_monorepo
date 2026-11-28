@@ -7,7 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
-import type { Request, Response } from 'express';
+import type { NodeRequest, NodeResponse } from '@nestjs/platform-node';
 import { BizException } from '@/common/biz-exception';
 import { IS_PRODUCTION } from '@/config/env';
 
@@ -60,10 +60,10 @@ export class AllExceptionFilter implements ExceptionFilter {
     const { httpAdapter } = this.httpAdapterHost;
 
     const ctx = host.switchToHttp();
-    // 显式使用 express 的类型：全局 Request/Response 是 @types/node 的 fetch 版本，
-    // 二者恰好都有 method/url 所以能过类型检查，但 ip、headers 索引、user 等字段全然不同。
-    const request = ctx.getRequest<Request>();
-    const response = ctx.getResponse<Response>();
+    // NodeAdapter 的 Request/Response 是原生 IncomingMessage/ServerResponse
+    // 加上 Express 兼容子集（originalUrl、params、query 等），不再是 Express 对象。
+    const request = ctx.getRequest<NodeRequest>();
+    const response = ctx.getResponse<NodeResponse>();
 
     // 默认 500 错误（生产环境脱敏后仍用这个文案）
     let httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;

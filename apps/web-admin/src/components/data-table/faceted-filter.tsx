@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Check, CirclePlus } from 'lucide-react';
-import { type Column } from '@tanstack/react-table';
+import { type Column, type RowData } from '@tanstack/react-table';
+import type { DataTableFeatures } from './features';
 import { cn } from '@/lib/utils';
 
 import {
@@ -19,8 +20,8 @@ import {
   Separator,
 } from '@app/ui';
 
-type DataTableFacetedFilterProps<TData, TValue> = {
-  column?: Column<TData, TValue>;
+type DataTableFacetedFilterProps<TData extends RowData, TValue> = {
+  column?: Column<DataTableFeatures, TData, TValue>;
   title?: string;
   options: {
     label: string;
@@ -29,7 +30,7 @@ type DataTableFacetedFilterProps<TData, TValue> = {
   }[];
 };
 
-export function DataTableFacetedFilter<TData, TValue>({
+export function DataTableFacetedFilter<TData extends RowData, TValue>({
   column,
   title,
   options,

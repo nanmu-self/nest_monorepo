@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
-import { type Table } from '@tanstack/react-table';
+import { type RowData, type Table } from '@tanstack/react-table';
+import type { DataTableFeatures } from './features';
 import { Button, Input } from '@app/ui';
 
 import { DataTableFacetedFilter } from './faceted-filter';
@@ -18,8 +19,8 @@ export type FacetedFilterConfig = {
   }[];
 };
 
-type DataTableToolbarProps<TData> = {
-  table: Table<TData>;
+type DataTableToolbarProps<TData extends RowData> = {
+  table: Table<DataTableFeatures, TData>;
   /** 搜索框受控值：来自 `useTableUrlState` 的 `globalFilter` */
   searchValue?: string;
   onSearchChange?: (value: string) => void;
@@ -40,7 +41,7 @@ type DataTableToolbarProps<TData> = {
  * 2. 「重置」会同时清空搜索框与列筛选 —— 否则 URL 上会残留搜索词，
  *    而输入框已被清空，两者对不上。
  */
-export function DataTableToolbar<TData>({
+export function DataTableToolbar<TData extends RowData>({
   table,
   searchValue,
   onSearchChange,
@@ -49,7 +50,7 @@ export function DataTableToolbar<TData>({
   columnLabels,
   resetText = '重置',
 }: DataTableToolbarProps<TData>) {
-  const isFiltered = table.getState().columnFilters.length > 0 || Boolean(searchValue);
+  const isFiltered = (table.atoms.columnFilters?.get()?.length ?? 0) > 0 || Boolean(searchValue);
 
   const reset = () => {
     onSearchChange?.('');

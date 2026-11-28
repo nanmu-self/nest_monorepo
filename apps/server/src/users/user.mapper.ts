@@ -10,7 +10,7 @@ type PrismaUser = {
   id: number;
   email: string;
   // Prisma 8 的 timestamptz codec 返回 Temporal.Instant（v7 是 Date）。
-  // TS 5.8 的 lib 尚无 Temporal 类型，用最小结构类型表达。
+  // 当前 tsconfig 的 lib 是 ES2023，未包含 Temporal 类型，用最小结构类型表达。
   created_at: { toString(): string };
   updated_at: { toString(): string };
 };

@@ -15,11 +15,11 @@
 model User {
   id            Int      @id @default(autoincrement())
   /// bcrypt 加密后的密码
-  password_hash VarChar(255)
-  created_at    Timestamptz(6) @default(now())
-  updated_at    Timestamptz(6) @default(now())
+  password_hash Varchar(255)
+  created_at    TimestamptzTemporal(6) @default(now())
+  updated_at    TimestamptzTemporal(6) @default(now())
 
-  email VarChar(128) @unique
+  email Varchar(128) @unique
 
   @@map("users")
 }

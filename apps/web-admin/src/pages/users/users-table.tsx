@@ -1,15 +1,9 @@
 import { useState } from 'react';
-import {
-  flexRender,
-  getCoreRowModel,
-  getPaginationRowModel,
-  useReactTable,
-  type VisibilityState,
-} from '@tanstack/react-table';
+import { flexRender, useTable, type ColumnVisibilityState } from '@tanstack/react-table';
 import { Inbox, TriangleAlert } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@app/ui';
 
-import { DataTablePagination, DataTableToolbar } from '@/components/data-table';
+import { DataTablePagination, DataTableToolbar, dataTableFeatures } from '@/components/data-table';
 import { USERS_COLUMN_LABELS, usersColumns } from './columns';
 import type { UsersListQuery } from './use-users-list';
 
@@ -37,9 +31,10 @@ export function UsersTable({
   loading,
   error,
 }: UsersTableProps) {
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
 
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data: rows,
     columns: usersColumns,
     state: { pagination, columnVisibility },
@@ -51,8 +46,6 @@ export function UsersTable({
     enableMultiSort: false,
     onPaginationChange,
     onColumnVisibilityChange: setColumnVisibility,
-    getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
   });
 
   if (error) {

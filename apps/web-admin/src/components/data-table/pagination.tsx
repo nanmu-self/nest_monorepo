@@ -1,11 +1,12 @@
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
-import { type Table } from '@tanstack/react-table';
+import { type RowData, type Table } from '@tanstack/react-table';
+import type { DataTableFeatures } from './features';
 import { cn, getPageNumbers } from '@/lib/utils';
 
 import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@app/ui';
 
-type DataTablePaginationProps<TData> = {
-  table: Table<TData>;
+type DataTablePaginationProps<TData extends RowData> = {
+  table: Table<DataTableFeatures, TData>;
   /** 后端返回的过滤后总条数，展示在左侧文案里 */
   total?: number;
   /** 每页条数可选项 */
@@ -20,13 +21,13 @@ type DataTablePaginationProps<TData> = {
  * 设为后端算出的总页数 —— 此时 `table.getPageCount()` 返回的即为真实总页数，
  * 上面的页码序列、首末页禁用态都自动正确。
  */
-export function DataTablePagination<TData>({
+export function DataTablePagination<TData extends RowData>({
   table,
   total,
   pageSizeOptions = [10, 20, 30, 40, 50],
   className,
 }: DataTablePaginationProps<TData>) {
-  const currentPage = table.getState().pagination.pageIndex + 1;
+  const currentPage = (table.atoms.pagination?.get().pageIndex ?? 0) + 1;
   const totalPages = table.getPageCount();
   const pageNumbers = getPageNumbers(currentPage, totalPages);
 
@@ -45,13 +46,13 @@ export function DataTablePagination<TData>({
         </div>
         <div className="flex items-center gap-2 @max-2xl/content:flex-row-reverse">
           <Select
-            value={`${table.getState().pagination.pageSize}`}
+            value={`${table.atoms.pagination?.get().pageSize ?? 10}`}
             onValueChange={(value) => {
               table.setPageSize(Number(value));
             }}
           >
             <SelectTrigger className="h-8 w-17.5">
-              <SelectValue placeholder={table.getState().pagination.pageSize} />
+              <SelectValue placeholder={table.atoms.pagination?.get().pageSize ?? 10} />
             </SelectTrigger>
             <SelectContent side="top">
               {pageSizeOptions.map((pageSize) => (

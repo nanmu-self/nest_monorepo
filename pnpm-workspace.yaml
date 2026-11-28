@@ -15,8 +15,8 @@ packages:
 # 实例在 A 副本创建、hook 在 B 副本执行，B 的模块变量从未赋值，
 # 报 "`statesHook` is not set in alova instance"。
 overrides:
-  react: 19.2.7
-  react-dom: 19.2.7
+  react: 19.3.1
+  react-dom: 19.3.1
   alova: 3.5.5
 
 # 允许执行 install/postinstall 脚本的包（pnpm 11 的 allowBuilds，map 形式，
@@ -34,3 +34,7 @@ allowBuilds:
   '@scarf/scarf': false
   msgpackr-extract: true
   workerd: true
+
+minimumReleaseAgeExclude:
+  - '@nestjs/platform-node@12.6.3'
+  - prisma@8.0.0-rc.36

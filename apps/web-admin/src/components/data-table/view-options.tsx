@@ -1,5 +1,6 @@
 import { Columns3 } from 'lucide-react';
-import { type Table } from '@tanstack/react-table';
+import { type RowData, type Table } from '@tanstack/react-table';
+import type { DataTableFeatures } from './features';
 
 import {
   Button,
@@ -11,8 +12,8 @@ import {
   DropdownMenuTrigger,
 } from '@app/ui';
 
-type DataTableViewOptionsProps<TData> = {
-  table: Table<TData>;
+type DataTableViewOptionsProps<TData extends RowData> = {
+  table: Table<DataTableFeatures, TData>;
   /**
    * 列 id -> 显示名的映射。**必须提供**：默认回落到 column.id，
    * 而 column.id 是 `created_at` 这类内部字段名，直接暴露给用户不合适。
@@ -21,7 +22,10 @@ type DataTableViewOptionsProps<TData> = {
 };
 
 /** 列显隐菜单。 */
-export function DataTableViewOptions<TData>({ table, labels }: DataTableViewOptionsProps<TData>) {
+export function DataTableViewOptions<TData extends RowData>({
+  table,
+  labels,
+}: DataTableViewOptionsProps<TData>) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>

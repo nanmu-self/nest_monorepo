@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
-import { type Table } from '@tanstack/react-table';
+import { type RowData, type Table } from '@tanstack/react-table';
+import type { DataTableFeatures } from './features';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 import { Badge, Button, Separator, Tooltip, TooltipContent, TooltipTrigger } from '@app/ui';
 
-type DataTableBulkActionsProps<TData> = {
-  table: Table<TData>;
+type DataTableBulkActionsProps<TData extends RowData> = {
+  table: Table<DataTableFeatures, TData>;
   entityName: string;
   children: React.ReactNode;
 };
@@ -22,7 +23,7 @@ type DataTableBulkActionsProps<TData> = {
  *   否则用户想关下拉菜单却会先把选中清空；
  * - aria-live 区域播报选中数量，屏幕阅读器用户才知道刚才的操作生效了。
  */
-export function DataTableBulkActions<TData>({
+export function DataTableBulkActions<TData extends RowData>({
   table,
   entityName,
   children,

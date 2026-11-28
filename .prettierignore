@@ -4,6 +4,13 @@ coverage
 *.lock
 pnpm-lock.yaml
 
+# 迁移快照是 `prisma db update` / `migration plan` 生成的契约副本，格式由 CLI 决定。
+apps/server/migrations/snapshots/
+
+# Prisma contract 产物由 `prisma contract emit` 生成（postinstall 自动重跑），
+# 新版本 emit 不输出 prettier 兼容的空格/换行，手改格式化只会被下次 emit 覆盖。
+apps/server/prisma/contract.json
+
 # TS source-only packages must not contain emitted JS outputs.
 packages/*/src/**/*.js
 packages/*/src/**/*.js.map
