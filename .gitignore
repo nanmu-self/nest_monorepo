@@ -42,3 +42,10 @@ coverage/
 # create-nest-monorepo prepack 物化产物（postpack 会删；中断时防误提交）
 template/apps/
 template/packages/
+
+# tsup 打包配置文件时在包根留下的临时产物（tsup.config.bundled_*.mjs）。
+# 由 build 生成、文件名带随机后缀，提交它只会在下次 build 后又冒出「已删除」噪音。
+packages/*/tsup.config.bundled_*.mjs
+
+# Agent 本地工作记忆（不属于项目源码）
+.workbuddy/

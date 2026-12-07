@@ -4,6 +4,9 @@
   "// aliases": "源码里写死的别名映射。在 {{var}} 替换之前进行。别名的右边能引用占位符，如 @app/ -> {{scopePath}}（scopePath = scope + '/'，空 scope 时为空串：@app/server -> acme/server 或裸名 server，都不残留多余斜杠）",
   "// npmrc": "npm pack 会永久排除名为 .npmrc 的文件（防 registry 配置泄漏），所以模板里叫 template/npmrc，靠 dest 映射回 .npmrc。",
   "// gitignore": "同理：包根的 .gitignore 进 tarball 后，npm install 时会被改名为 .npmignore（嵌套的则直接丢弃）。所以也叫 template/gitignore，靠 dest 映射回 .gitignore。",
+  "// ci.yml": "kind 刻意不是 text：GitHub Actions 的 ${{ ... }} 表达式与本渲染器的 {{var}} 语法形近，走原样拷贝避免未来有人加 ${{ FOO }} 形式（纯标识符）时被误判为未知占位符而抛错。",
+  "// LICENSE": "template/LICENSE 用 {{copyrightHolder}} 署名，避免把模板仓库作者带进每个新项目。",
+  "// AGENTS.md": "作为 text 渲染：里面 16 处 @app/ 会随 scope 一起替换，与源码保持一致。",
 
   "aliases": [["@app/", "{{scopePath}}"]],
 
@@ -15,14 +18,20 @@
     { "src": ".oxlintrc.json", "kind": "text" },
     { "src": ".prettierignore", "kind": "text" },
     { "src": ".prettierrc.json", "kind": "text" },
+    { "src": ".dockerignore", "kind": "text" },
     { "src": "docker-compose.yml", "kind": "text" },
     { "src": "pnpm-workspace.yaml", "kind": "text" },
     { "src": "tsconfig.base.json", "kind": "text" },
     { "src": "tsconfig.json", "kind": "text" },
-    { "src": "LICENSE", "kind": "text" },
+    { "src": "template/LICENSE", "kind": "text", "dest": "LICENSE" },
     { "src": "README.md", "kind": "text" },
+    { "src": "AGENTS.md", "kind": "text" },
+    { "src": ".mcp.json", "kind": "text" },
     { "src": "template/package.json", "kind": "text", "dest": "package.json" },
-    { "src": "scripts/clean.mjs", "kind": "text" }
+    { "src": "scripts/clean.mjs", "kind": "text" },
+    { "src": ".vscode/settings.json", "kind": "text", "dest": ".vscode/settings.json" },
+    { "src": ".vscode/extensions.json", "kind": "text", "dest": ".vscode/extensions.json" },
+    { "src": ".github/workflows/ci.yml", "dest": ".github/workflows/ci.yml" }
   ],
 
   "dirs": [

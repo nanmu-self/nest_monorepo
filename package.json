@@ -4,6 +4,27 @@
   "description": "Scaffold a pnpm + NestJS + React monorepo from this template",
   "private": false,
   "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nanmu-self/nest_monorepo.git"
+  },
+  "keywords": [
+    "create",
+    "scaffold",
+    "starter",
+    "template",
+    "monorepo",
+    "pnpm",
+    "nestjs",
+    "react",
+    "prisma",
+    "tailwindcss",
+    "typescript"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "packageManager": "pnpm@11.11.0",
   "engines": {
     "node": ">=24.0.0",
@@ -14,11 +35,16 @@
     "nest-monorepo": "./scripts/create/bin.mjs"
   },
   "files": [
+    ".dockerignore",
     ".editorconfig",
     ".gitattributes",
+    ".github",
+    ".mcp.json",
     ".oxlintrc.json",
     ".prettierignore",
     ".prettierrc.json",
+    ".vscode",
+    "AGENTS.md",
     "docker-compose.yml",
     "pnpm-workspace.yaml",
     "tsconfig.base.json",
@@ -46,7 +72,9 @@
     "create:test": "node scripts/create/bin.mjs /tmp/cnm-test --force --yes",
     "create:dry": "node scripts/create/bin.mjs /tmp/cnm-dry --dry-run",
     "prepack": "node scripts/prepack.mjs",
-    "postpack": "node scripts/postpack.mjs"
+    "postpack": "node scripts/postpack.mjs",
+    "test": "pnpm -r test",
+    "pretest": "pnpm --filter @app/shared build"
   },
   "devDependencies": {
     "oxlint": "^1.95.0",

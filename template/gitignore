@@ -95,6 +95,11 @@ out
 # --- CodeGraph (local code intelligence index, do not commit) ---
 .codegraph/
 
+# --- tsup bundling temp artifacts ---
+# tsup 打包配置文件时在包根留下的临时产物，文件名带随机后缀，
+# 每次 build 都会换名——提交它只会让下次 build 后冒出「已删除」噪音。
+packages/*/tsup.config.bundled_*.mjs
+
 # --- create-nest-monorepo CLI artifacts ---
 # prepack 物化到 template/ 下的目录树（pack 产物的一部分，不进 git）
 # prepack/postpack 的状态文件在 node_modules/ 下（node_modules 本身已忽略）

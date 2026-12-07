@@ -208,6 +208,8 @@ export async function collectAnswers(argv) {
         scopePath: scope ? scope + '/' : '',
         description,
         author,
+        // LICENSE 署名：author 留空时退回项目名，避免渲染出 "Copyright (c) " 这种空署名
+        copyrightHolder: author || name,
       },
     };
   } finally {

@@ -85,8 +85,8 @@ nest_monorepo/
 │   │
 │   ├── config-tailwind/         # 共享 Tailwind 配置
 │   │   ├── src/
-│   │   │   ├── theme.ts         # 设计 Token（色阶、字体、圆角）
-│   │   │   └── styles.css       # @theme 和 @layer 定义
+│   │   │   ├── index.ts         # 占位入口（无 JS API，纯 CSS 包）
+│   │   │   └── styles.css       # @theme 设计 Token + @layer components 工具类
 │   │   └── dist/                # 构建产物
 │   │
 │   └── ui/                      # 共享 UI 组件库
@@ -107,30 +107,41 @@ nest_monorepo/
 ## 快速开始
 
 ```bash
-# 1. 克隆项目
-git clone <your-repo-url> my-project
+# 1. 获取项目（二选一）
+pnpm create nest-monorepo my-project    # 方式 A：脚手架生成（推荐）
+# git clone <repo-url> my-project       # 方式 B：直接克隆本仓库
 cd my-project
 
-# 2. 安装依赖（自动触发 prisma generate）
+# 2. 安装依赖（postinstall 会自动跑 prisma contract emit，产出契约产物）
 pnpm install
 
 # 3. 配置环境变量
 cp apps/server/.env.example apps/server/.env
 cp apps/web-admin/.env.example apps/web-admin/.env
 # 编辑 .env 文件，填入你的数据库连接串等
+# 注意：JWT_SECRET 必须换成真实随机密钥（openssl rand -base64 48），
+#       .env.example 里的占位值在启动时会被主动拒绝
 
 # 4. 准备数据库（二选一）
 docker compose up -d                      # 方式 A：本地起 PostgreSQL（推荐，免安装）
 # 方式 B：使用已有实例，改写 apps/server/.env 的 DATABASE_URL
 
-# 5. 初始化数据库
+# 5. 初始化数据库（连接串从 apps/server/.env 读取，无需在命令行重复传）
 cd apps/server
-DATABASE_URL=postgresql://app:app@localhost:5432/app?schema=public pnpm migrate:create
+pnpm migrate:create   # 生成可审查的迁移计划（只产出迁移文件，不改库）
+pnpm migrate:apply    # 按迁移图把数据库推进到最新
+pnpm db:seed          # 写入种子用户（见下方「默认账号」）
 cd ../..
 
 # 6. 启动开发服务
 pnpm dev
 ```
+
+### 默认账号
+
+`pnpm db:seed` 会按 `apps/server/prisma/seed.ts` 里的 `SEED_USERS` 幂等地写入账号
+（`upsert` 按 email 去重，重复执行不会报唯一约束冲突，也不会覆盖已改过的密码）。
+**上生产前请改掉 seed 里的明文密码，或直接删除该文件。**
 
 启动后：
 
@@ -153,15 +164,20 @@ pnpm dev
 | `pnpm format`       | Prettier 格式化全部文件                                              |
 | `pnpm format:check` | 检查格式是否合规                                                     |
 | `pnpm typecheck`    | TypeScript Project References 增量类型检查                           |
+| `pnpm test`         | 跑全部测试（shared 单测 + server e2e/单测）                          |
 | `pnpm clean`        | 清理所有 dist 和 .tsbuildinfo                                        |
 
 `apps/server` 内额外可用：
 
-| 命令                   | 说明                        |
-| ---------------------- | --------------------------- |
-| `pnpm migrate:create`  | 创建并执行数据库迁移        |
-| `pnpm db:pull`         | 从现有数据库反向生成 schema |
-| `pnpm db:comment:pull` | 拉取数据库字段注释          |
+| 命令                  | 说明                                                       |
+| --------------------- | ---------------------------------------------------------- |
+| `pnpm db:emit`        | 契约编译，产出 `contract.json` + `contract.d.ts`（需提交） |
+| `pnpm migrate:create` | 把契约变更生成可审查的迁移计划（不改数据库）               |
+| `pnpm migrate:apply`  | 按迁移图把数据库推进到最新                                 |
+| `pnpm db:seed`        | 幂等写入种子用户                                           |
+| `pnpm db:infer`       | 从现有数据库反推契约（`contract.prisma`）                  |
+| `pnpm db:sign`        | 给数据库写签名（开发期用 `prisma db update` 直改后同步）   |
+| `pnpm test`           | 只跑服务端测试（`pnpm test:watch` 为监听模式）             |
 
 ## 环境变量
 
@@ -172,11 +188,14 @@ pnpm dev
 | `DATABASE_URL`    | PostgreSQL 连接字符串                                      | -                           |
 | `PORT`            | 服务监听端口                                               | `3000`                      |
 | `NODE_ENV`        | 运行环境                                                   | `development`               |
+| `TRUST_PROXY`     | 信任的代理（决定 `req.ip` 是否读 `X-Forwarded-For`）       | `false`                     |
 | `CORS_ORIGIN`     | CORS 允许来源（逗号分隔）                                  | `true`（允许所有）          |
 | `JWT_SECRET`      | JWT 签名密钥，长度 ≥ 32，必填                              | -                           |
 | `SWAGGER_ENABLED` | 是否开启 Swagger 文档（`/api/docs`）                       | 非生产默认开启              |
 | `LOG_LEVEL`       | 日志级别（trace/debug/info/warn/error/fatal）              | 非生产 `debug`，生产 `info` |
 | `QINIU_*`         | 七牛对象存储五件套（AK/SK/Bucket/Region/Domain），**可选** | 全部未配置（功能禁用）      |
+
+> **`TRUST_PROXY` 挂在 Nginx / ALB / Cloudflare 后面时必须配置**，否则限流会把所有用户算成同一个代理 IP（登录 5 次/分钟变成全站共用 5 次）。取值：`true`（信任所有）/ `loopback`（Node 与 Nginx 同机）/ 网段如 `10.0.0.0/8`，多个用逗号分隔。别无脑填 `true`——任何客户端都能伪造 `X-Forwarded-For` 绕过限流。
 
 ### `apps/web-admin/.env`
 
@@ -279,6 +298,41 @@ export class UsersV2Controller {}
 - **CORS**：支持配置多域名白名单，生产环境建议关闭 `true`（允许所有）
 - **oxlint**：极速 lint，前端自动启用 React hooks 规则检查
 
+### 🔐 角色权限（RBAC）
+
+`User` 表有 `role` 字段，取值由契约的 `enum user_role` 定义（`admin` / `user`），数据库用 CHECK 约束兜底。
+
+```ts
+import { UserRole } from '@app/shared';
+import { JwtAuthGuard } from '@/guards/jwt-auth.guard';
+import { RolesGuard } from '@/guards/roles.guard';
+import { Roles } from '@/decorators/roles.decorator';
+
+@Controller('posts')
+@UseGuards(JwtAuthGuard, RolesGuard) // 顺序不能反：先认证（401），再授权（403）
+export class PostsController {
+  @Delete(':id')
+  @Roles(UserRole.ADMIN) // 多个角色是「或」语义；不加 @Roles 则不限角色
+  remove() {}
+}
+```
+
+角色从 JWT 载荷读取（不查库），所以**改角色要重新登录才生效**。旧 token（无 `role` 字段）会被降级成普通用户。
+
+### 🧪 测试
+
+```bash
+pnpm test                          # 全部（shared 单测 + server e2e/单测）
+cd apps/server && pnpm test        # 只跑服务端
+cd apps/server && pnpm test:watch  # 监听模式
+```
+
+服务端测试**不需要数据库**：`PrismaService` 在 `apps/server/test/create-test-app.ts` 里被整体 mock。
+
+- 测试文件是 `src/**/*.spec.ts`，与源码就近放置，不进构建产物
+- server 用 `unplugin-swc` 转译（Nest 的 DI 与 `ValidationPipe` 依赖 `emitDecoratorMetadata`，vitest 默认的 esbuild 不支持）
+- 现有测试钉住的是**前后端契约**：统一封套、业务码分段、限流阈值、请求 ID、守卫顺序、DTO 校验。改这些行为前先看对应 spec——它们被改坏时不会报错，只会静默返回错数据
+
 ## 开发最佳实践
 
 ### 新增业务模块
@@ -325,36 +379,86 @@ A: 确保所有 packages 都已构建。首次运行建议先执行一次 `pnpm 
 
 ### Q: Prisma 类型报错？
 
-A: 执行 `pnpm install` 或 `cd apps/server && pnpm prisma generate` 重新生成客户端。
+A: Prisma 8 没有 `prisma generate`。契约产物由 `pnpm install`（postinstall）或
+`cd apps/server && pnpm db:emit` 重新产出 `prisma/contract.json` + `contract.d.ts`，
+两者都是确定性产物、需提交进 git。改了 `prisma/contract.prisma` 之后先 `pnpm db:emit` 再做迁移。
 
 ### Q: 如何在其他项目中复用这些包？
 
 A: 当前设置为 `private: true`，如需发布到 npm，移除 private 字段并配置 publishConfig。
 
-## 路线图
-
-模板当前已落地：
+## 已内置的能力
 
 - [x] 全局异常过滤器：统一错误响应封套（`AllExceptionFilter` + `BizException`，业务码命名空间）
 - [x] JWT 认证守卫：区分 token 过期 / 无效 / 未携带三态
-- [x] Rate Limiting：`@nestjs/throttler` 接入，登录接口 5 req/min
+- [x] Rate Limiting：`@nestjs/throttler` 全局兜底（单 IP 300 req/min），登录接口单独收紧到 5 req/min，健康检查探针跳过
 - [x] 统一 API 响应封套：`TransformInterceptor` 成功响应 `{ code: 0, data, message: 'ok' }`
 - [x] 业务错误码体系：10000+ 五位码，分段管理，前后端共享枚举
 - [x] 集中式环境变量校验：启动期硬校验，缺失 / 不合法 / 占位密钥直接崩溃
 - [x] 健康检查端点：`/api/v1/health`（@nestjs/terminus，含数据库探活，可供容器探针使用）
 - [x] Swagger API 文档：`/api/docs`（`SWAGGER_ENABLED` 控制，非生产默认开启）
 - [x] docker-compose：本地一键起 PostgreSQL（`docker compose up -d`）
-- [x] CI：GitHub Actions 跑 lint / format / typecheck / build（`.github/workflows/ci.yml`）
-- [x] 可选对象存储：七牛 `QINIU_*` 五变量全不配置则功能禁用（503），不再阻塞启动
+- [x] CI：GitHub Actions 跑 lint / format / typecheck / test / build（`.github/workflows/ci.yml`）
+- [x] 自动化测试：vitest（shared 单测 + server e2e/单测），服务端测试 mock 掉 Prisma，**无需数据库**即可跑
+- [x] 角色权限（RBAC）：`User.role`（`admin` / `user`，数据库 CHECK 约束）+ `@Roles` + `RolesGuard`，示例见 `UsersController`
+- [x] 可选对象存储：七牛 `QINIU_*` 五变量全不配置则功能禁用（503），不阻塞启动
 - [x] 结构化日志：nestjs-pino 请求/响应/耗时访问日志 + 全局 logger 接管（JSON 行 / dev 美化双形态，敏感头脱敏）
+- [x] 请求 ID 透传：沿用入站 `X-Request-Id`（跨实例可关联）否则生成 UUID，并回写响应头
+- [x] 安全响应头：helmet（关闭 CSP 与 COEP，避免 Swagger UI 白屏与跨域读取被拦）
+- [x] 优雅关闭：`enableShutdownHooks()` 让 SIGTERM 触发 `PrismaService` 关闭连接池
+- [x] 代理感知：`TRUST_PROXY` 让 `req.ip` 正确读取 `X-Forwarded-For`，限流按真实客户端 IP 计
+- [x] server 生产镜像：`apps/server/Dockerfile`（多阶段 + `pnpm deploy --prod`，非 root 运行）
 
-尚未实现，按需自取：
+尚未内置，按需自取：
 
-- [ ] server 生产镜像（Dockerfile + pnpm deploy，dev 库已由 compose 覆盖）
-- [ ] E2E 测试（CLAUDE.md 明示当前无 test runner）
+- [ ] web-admin 生产镜像（Dockerfile + 静态托管；server 镜像已内置）
+- [ ] Refresh Token / 服务端吊销：当前单 JWT 7 天有效，登出靠前端清 localStorage
+- [ ] 细粒度权限：RBAC 目前只有两档角色，没有权限位 / 资源级授权 / 多租户隔离
 
-注：本模板由短链项目裁剪而来，只保留通用基础设施与示例模块（用户管理 / JWT 登录 / 七牛存储）。`prisma/contract.prisma` 仅有 `User` 表，业务功能请按新项目需要自行扩展。
+`prisma/contract.prisma` 仅有 `User` 表，用户管理 / JWT 登录 / 七牛存储都是示例模块，
+业务功能请按你的项目需要自行扩展或删除。
+
+## 部署
+
+### 构建 server 镜像
+
+在**仓库根目录**执行（构建需要 workspace 的 lockfile 与 `packages/shared`）：
+
+```bash
+docker build -f apps/server/Dockerfile -t my-app-server .
+```
+
+镜像为多阶段构建：builder 装全量依赖并编译，`pnpm deploy --prod` 产出只含生产依赖的自包含目录，
+runner 只拷该目录——devDependencies（nest CLI、swc、prisma CLI）与源码都不进最终镜像。
+容器以非 root 的 `node` 用户运行，`HEALTHCHECK` 复用应用自身的 `/api/v1/health`。
+
+### 运行
+
+```bash
+docker run --rm -p 3000:3000 --env-file apps/server/.env my-app-server
+```
+
+迁移与种子**不放进启动流程**（避免多副本同时迁移）：单独起一次性容器执行。
+
+```bash
+docker run --rm --env-file apps/server/.env --entrypoint pnpm my-app-server migrate:apply
+docker run --rm --env-file apps/server/.env --entrypoint pnpm my-app-server db:seed
+```
+
+### 挂在反向代理后面
+
+务必设置 `TRUST_PROXY`，否则限流会把所有用户算成同一个代理 IP：
+
+```bash
+# Node 与 Nginx 同机
+TRUST_PROXY=loopback
+# K8s / ALB 场景：信任集群网段
+TRUST_PROXY=10.0.0.0/8,172.16.0.0/12
+```
+
+同时确认代理会透传 `X-Request-Id`（Nginx 默认不转发自定义头），这样网关分配的 trace id
+才能一路传到应用日志里。
 
 ## 许可证
 
-[MIT](./LICENSE)
+[MIT](./LICENSE) — 脚手架生成的项目会带上以你指定作者署名的同款 LICENSE。
