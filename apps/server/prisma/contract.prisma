@@ -5,21 +5,40 @@
 // 与 Prisma 7 schema.prisma 的差异：
 //   - 无 generator / datasource 块，连接串由 prisma.config.ts 提供；
 //   - 顶部必须声明 `// use prisma-next`；
-//   - v8 暂无 @updatedAt，updated_at 用 @default(now())，
-//     更新语义由应用层负责写入。
+//   - v8 没有 `@updatedAt` 这个属性，但**有等价的生成器写法**：
+//     `@onCreate(now())` / `@onUpdate(now())`。二者由客户端在写入时填值，
+//     可与数据库默认值 `@default(now())` 共存（前者兜底裸 SQL 写入，后者管应用写入）。
+//     生成器声明落在 contract.json 的 `execution.mutations.defaults`，
+//     因此**业务代码不要手动写 updated_at**，显式传值会覆盖生成器。
+//     只在 update 的 payload 非空时才会触发 onUpdate。
 //
 // 改完契约后依次执行：
 //   pnpm db:emit        # 产出 prisma/contract.json + contract.d.ts（需提交进 git）
 //   pnpm migrate:create # 生成迁移计划（开发期也可用 `prisma db update` 直改）
 //   pnpm migrate:apply  # 应用迁移
+
+/// 用户角色。
+///
+/// PSL 8 的 enum 是「域枚举」：值存在 text 列里，由 planner 生成的 CHECK 约束
+/// 保证只有这些取值能写进去（不是 PostgreSQL 原生 enum 类型）。
+/// 因此应用层不必再校验取值，数据库会拒。
+enum user_role {
+  @@type("pg/text@1")
+  admin = "admin"
+  user  = "user"
+}
+
 model User {
   id            Int      @id @default(autoincrement())
   /// bcrypt 加密后的密码
   password_hash Varchar(255)
-  created_at    TimestamptzTemporal(6) @default(now())
-  updated_at    TimestamptzTemporal(6) @default(now())
+  created_at    TimestamptzTemporal(6) @default(now()) @onCreate(now())
+  updated_at    TimestamptzTemporal(6) @default(now()) @onCreate(now()) @onUpdate(now())
 
   email Varchar(128) @unique
+  /// 角色：默认普通用户。带 @default 才能让已有行在加列时自动回填，
+  /// 避免迁移退化成需要手写 dataTransform 的 backfill。
+  role user_role @default(user)
 
   @@map("users")
 }

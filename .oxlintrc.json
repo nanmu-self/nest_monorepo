@@ -28,6 +28,7 @@
     "**/*.config.js",
     "**/*.config.mjs",
     "**/*.config.ts",
-    "scripts/**"
+    "scripts/**",
+    "**/tsup.config.bundled_*.mjs"
   ]
 }

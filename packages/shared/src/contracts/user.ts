@@ -4,11 +4,14 @@
  * 这些接口描述的是 API 响应的 wire format（JSON），
  * 而非 Prisma 模型。Date 在 JSON 序列化后为 ISO string。
  */
+import type { UserRole } from '../constants/user-role';
 
 /** 用户信息（不含密码等敏感字段） */
 export interface UserDTO {
   id: number;
   email: string;
+  /** 角色：前端据此决定菜单/按钮的可见性（仅作 UI 提示，真正的拦截在服务端） */
+  role: UserRole;
   created_at: string;
   updated_at: string;
 }

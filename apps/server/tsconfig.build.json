@@ -1,4 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "exclude": ["node_modules", "dist"]
+  // 排除测试文件：测试靠 vitest 跑（unplugin-swc 转译），不需要也不应该
+  // 被 nest build 编译进 dist——否则生产镜像会带上 supertest 等 devDeps 的引用。
+  "exclude": ["node_modules", "dist", "test", "src/**/*.spec.ts", "vitest.config.mts"]
 }

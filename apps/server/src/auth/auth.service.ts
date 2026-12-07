@@ -25,7 +25,7 @@ export class AuthService {
   async login(data: LoginRequest): Promise<LoginResponse> {
     // 查找用户
     const user = await this.prisma.orm.User.where((u) => u.email.eq(data.email as Varchar<128>))
-      .select('id', 'email', 'password_hash', 'created_at', 'updated_at')
+      .select('id', 'email', 'password_hash', 'role', 'created_at', 'updated_at')
       .first();
 
     if (!user) {
@@ -47,10 +47,13 @@ export class AuthService {
       );
     }
 
-    // 生成 JWT Token，secret 与 expiresIn 已由全局 JwtModule 提供
+    // 生成 JWT Token，secret 与 expiresIn 已由全局 JwtModule 提供。
+    // role 写进载荷：RolesGuard 靠它做授权判断，避免每个请求查一次库。
+    // 代价是角色变更要等 token 过期/重新登录才生效（见 RolesGuard 注释）。
     const access_token = this.jwtService.sign({
       sub: user.id,
       email: user.email,
+      role: user.role,
     });
 
     return {
@@ -69,7 +72,7 @@ export class AuthService {
    */
   async getProfile(userId: number): Promise<UserDTO> {
     const user = await this.prisma.orm.User.where((u) => u.id.eq(userId))
-      .select('id', 'email', 'created_at', 'updated_at')
+      .select('id', 'email', 'role', 'created_at', 'updated_at')
       .first();
 
     if (!user) {

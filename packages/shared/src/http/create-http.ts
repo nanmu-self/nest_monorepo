@@ -56,15 +56,27 @@ function extractBizCode(body: unknown): number | undefined {
 }
 
 /**
- * 判断响应体是否为标准封套 `{ code, data, message }`。
+ * 判断响应体是否为统一封套 `{ code, message, data? }`。
+ *
+ * 注意 `data` 是**可选**的：服务端的 AllExceptionFilter 只在有详情时才写
+ * `data` 字段（见其 `if (details) responseBody.data = details`），
+ * 所以业务错误响应常常只有 `{ code, message }`。
+ * 早期版本这里要求 `data` 必须存在，导致 2xx 业务错误被误判为
+ * 「非标准封套」原样返回——前端拿不到 HttpError，onError 也不触发，
+ * 错误被静默吞掉。
+ *
+ * 判定放宽到 `code: number` + `message: string`：
+ * 成功封套（code === 0）必然带 data，缺 data 时走错误分支即可，
+ * 语义仍然是「这是我们的封套，按 code 分流」。
  */
 function isApiResponse(body: unknown): body is ApiResponse {
   return (
     typeof body === 'object' &&
     body !== null &&
     'code' in body &&
-    'data' in body &&
-    'message' in body
+    typeof (body as Record<string, unknown>).code === 'number' &&
+    'message' in body &&
+    typeof (body as Record<string, unknown>).message === 'string'
   );
 }
 

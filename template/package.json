@@ -18,6 +18,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --build",
+    "pretest": "pnpm --filter {{scopePath}}shared build",
+    "test": "pnpm -r test",
     "clean": "node scripts/clean.mjs"
   },
   "devDependencies": {

@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   ci:
-    name: lint / format / typecheck / build
+    name: lint / format / typecheck / test / build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -29,7 +29,12 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-        # postinstall 会跑 prisma generate，填充 apps/server/src/generated/prisma
+        # postinstall 会跑 prisma contract emit，产出 contract.json + contract.d.ts
+
+      # shared 必须先构建：server 通过 @app/shared 消费它的 dist 产物，
+      # 不构建的话 typecheck / test / build 都会因找不到导出而失败。
+      - name: Build packages
+        run: pnpm --filter @app/shared --filter @app/config-tailwind --filter @app/ui build
 
       - name: Lint
         run: pnpm lint
@@ -39,6 +44,9 @@ jobs:
 
       - name: Typecheck
         run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
 
       - name: Build
         run: pnpm build

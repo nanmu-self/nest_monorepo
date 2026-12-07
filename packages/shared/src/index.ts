@@ -6,6 +6,7 @@
  */
 export { HttpError } from './errors';
 export { ErrorCode } from './constants/error-codes';
+export { UserRole, ALL_USER_ROLES } from './constants/user-role';
 export type {
   UserDTO,
   UserListDTO,

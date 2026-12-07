@@ -12,6 +12,21 @@
   "domain": {
     "namespaces": {
       "public": {
+        "enum": {
+          "user_role": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "admin",
+                "value": "admin"
+              },
+              {
+                "name": "user",
+                "value": "user"
+              }
+            ]
+          }
+        },
         "models": {
           "User": {
             "fields": {
@@ -52,6 +67,19 @@
                   }
                 }
               },
+              "role": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "user_role",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
               "updated_at": {
                 "nullable": false,
                 "type": {
@@ -78,6 +106,9 @@
                 "password_hash": {
                   "column": "password_hash"
                 },
+                "role": {
+                  "column": "role"
+                },
                 "updated_at": {
                   "column": "updated_at"
                 }
@@ -96,6 +127,13 @@
         "entries": {
           "table": {
             "users": {
+              "checks": [
+                {
+                  "expression": "\"role\" IN ('admin', 'user')",
+                  "name": "users_role_check_b73ac96c",
+                  "prefix": "users_role_check"
+                }
+              ],
               "columns": {
                 "created_at": {
                   "codecId": "pg/timestamptz-temporal@1",
@@ -134,6 +172,21 @@
                     "length": 255
                   }
                 },
+                "role": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "user"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "user_role",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
                 "updated_at": {
                   "codecId": "pg/timestamptz-temporal@1",
                   "dataType": "pg/timestamptz",
@@ -162,13 +215,64 @@
                 }
               ]
             }
+          },
+          "valueSet": {
+            "user_role": {
+              "kind": "valueSet",
+              "values": [
+                "admin",
+                "user"
+              ]
+            }
           }
         },
         "id": "public",
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "66dd7037b0316b9286fe8da6246a7b0f0868dc144f6beb1917f96c329a12927b"
+    "storageHash": "89f74f18bd01e964fa3789d952a2d797223222c2126230aefb50b3926fa0f208"
+  },
+  "execution": {
+    "executionHash": "2beabef69dbf8ada1d6351727ddbb38ad137c5c4b44f8f9206f1e0ae7eb59935",
+    "mutations": {
+      "defaults": [
+        {
+          "onCreate": {
+            "id": "instantNow",
+            "kind": "generator",
+            "params": {
+              "precision": 6
+            }
+          },
+          "ref": {
+            "entry": "users",
+            "field": "created_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "instantNow",
+            "kind": "generator",
+            "params": {
+              "precision": 6
+            }
+          },
+          "onUpdate": {
+            "id": "instantNow",
+            "kind": "generator",
+            "params": {
+              "precision": 6
+            }
+          },
+          "ref": {
+            "entry": "users",
+            "field": "updated_at",
+            "namespace": "public"
+          }
+        }
+      ]
+    }
   },
   "capabilities": {
     "postgres": {

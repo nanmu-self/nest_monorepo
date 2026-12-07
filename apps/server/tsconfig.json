@@ -20,6 +20,8 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "prisma/**/*.ts", "prisma/contract.json"],
+  // test/ 纳入类型检查（测试辅助与 setup-env 也要过 tsc）；
+  // 构建产物由 tsconfig.build.json 排除，见该文件。
+  "include": ["src", "test", "prisma/**/*.ts", "prisma/contract.json"],
   "exclude": ["prisma.config.ts", "node_modules", "dist"]
 }

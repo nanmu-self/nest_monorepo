@@ -15,3 +15,10 @@ apps/server/prisma/contract.json
 packages/*/src/**/*.js
 packages/*/src/**/*.js.map
 packages/*/src/**/*.d.ts
+
+# tsup 打包配置文件时在包根留下的临时产物（tsup.config.bundled_*.mjs）。
+# 它由 build 生成、未被 git 跟踪，格式化它没有意义——下次 build 会重新生成。
+packages/*/tsup.config.bundled_*.mjs
+
+# Agent 的本地工作记忆（未跟踪），不属于项目源码。
+.workbuddy/
