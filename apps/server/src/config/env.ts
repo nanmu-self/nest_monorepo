@@ -57,6 +57,52 @@ function parsePort(): number {
 
 export const PORT = parsePort();
 
+// ---------- TRUST_PROXY ----------
+
+/**
+ * 解析「信任的代理」配置，对应 NodeAdapter 的 `trustProxy` 构造选项。
+ *
+ * 为什么必须显式配置：NodeAdapter 的 `req.ip` 默认取 socket 的远端地址。
+ * 服务挂在 Nginx / ALB / Cloudflare 后面时，socket 远端永远是代理自己，
+ * 于是 ThrottlerGuard 的「单 IP 每分钟 5 次」会变成全站共用 5 次——
+ * 正常用户直接被锁死，而真正的暴力破解者只要换代理就绕开。
+ *
+ * 反过来也不能无脑 `true`：NodeAdapter 没有跳数概念，信任所有代理意味着
+ * 任何客户端都能伪造 `X-Forwarded-For` 绕过限流。所以默认 false，
+ * 由部署方按自己的拓扑显式声明。
+ *
+ * 取值（与 Fastify 的 trustProxy 一致）：
+ *   false / 不配置   不信任任何代理，req.ip 取 socket 地址
+ *   true             信任所有代理
+ *   loopback         只信任本机回环（Node 在本机跑 Nginx 时用）
+ *   10.0.0.0/8       信任指定网段；多个用逗号分隔
+ */
+function parseTrustProxy(): boolean | string | string[] {
+  const raw = process.env.TRUST_PROXY?.trim();
+  if (raw === undefined || raw === '') {
+    return false;
+  }
+  const lower = raw.toLowerCase();
+  if (lower === 'false') return false;
+  if (lower === 'true') return true;
+
+  // 逗号分隔的网段/地址列表；单个也走这条，交给适配器解析
+  const proxies = raw
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (proxies.length === 0) {
+    throw new Error(
+      'TRUST_PROXY 解析后为空，请检查格式（true / false / loopback / 逗号分隔的网段）',
+    );
+  }
+
+  return proxies.length === 1 ? proxies[0]! : proxies;
+}
+
+export const TRUST_PROXY = parseTrustProxy();
+
 // ---------- DATABASE_URL ----------
 
 function requireDatabaseUrl(): string {

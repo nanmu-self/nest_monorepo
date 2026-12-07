@@ -1,0 +1,64 @@
+# Docker 构建上下文忽略规则。
+# 上下文是仓库根目录（Dockerfile 在 apps/server/），所以这里的路径都相对仓库根。
+#
+# 目标：把上下文压到最小——只留构建真正需要的清单与源码。
+# 尤其要挡掉 .env：它一旦进构建上下文，就可能被某一层的 COPY 带进镜像层，
+# 即使后续删除也会留在历史层里，等于把密钥发布出去。
+
+# --- 依赖与构建产物（镜像内会重新安装/构建）---
+node_modules
+**/node_modules
+dist
+**/dist
+*.tsbuildinfo
+**/*.tsbuildinfo
+.oxlintcache
+
+# --- 密钥：绝不能进镜像层 ---
+.env
+.env.*
+!.env.example
+
+# --- 版本控制与编辑器 ---
+.git
+.gitignore
+.gitattributes
+.github
+.vscode
+.idea
+.codegraph
+.zcode
+
+# --- 前端与无关 workspace（server 镜像用不到）---
+# 只需要它们的 package.json：pnpm install --frozen-lockfile 会校验 lockfile 与
+# 「所有 workspace 清单」一致，缺任何一个都会直接失败。所以先排除目录内容，
+# 再把 package.json 单独放回来。
+apps/web-admin/*
+!apps/web-admin/package.json
+packages/ui/*
+!packages/ui/package.json
+packages/config-tailwind/*
+!packages/config-tailwind/package.json
+
+# --- 文档与脚手架 ---
+README.md
+AGENTS.md
+LICENSE
+docs
+*.md
+scripts
+template
+template.manifest.json
+.mcp.json
+.editorconfig
+.prettierrc.json
+.prettierignore
+.oxlintrc.json
+
+# --- 本地开发设施 ---
+docker-compose.yml
+coverage
+logs
+*.log
+*.tgz
+.DS_Store

@@ -1,5 +1,5 @@
 import { Controller, Post, Body, Get, UseGuards, Request } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -26,9 +26,10 @@ export class AuthController {
    * 用户登录
    *
    * 限流：单 IP 每分钟最多 5 次，防止密码暴力破解。
+   * 这里不再挂 @UseGuards(ThrottlerGuard)——AppModule 已注册全局 guard，
+   * 再挂一次会让同一次请求计数两次（5 次的配额实际只放行 3 次）。
    */
   @Post('login')
-  @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({ summary: '用户登录' })
   @ApiOkResponse({ description: '登录成功，返回 JWT 与用户信息' })
