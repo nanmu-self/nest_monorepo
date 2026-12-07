@@ -1,4 +1,7 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+// 必须在创建 client 之前求值：timestamptz codec 解码依赖全局 Temporal，
+// 而 runtime 入口不注册 fallback。详见该文件顶部注释。
+import './temporal-polyfill';
 import postgres from '@prisma/orm-postgres/runtime';
 import type { PostgresClient } from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
@@ -24,8 +27,9 @@ import { DATABASE_URL } from '@/config/env';
  *
  * 注意：Collection 是链式构造器，终端方法是 .all() / .first() 等，
  * 不是 Prisma 7 的 .findMany() / .findFirst()。
- * count()/sum() 等聚合只能出现在 include() 回调内（对 to-many 关系归约），
- * 顶层集合没有 count 终端；分组聚合走 .groupBy(...).aggregate(...)。
+ * 集合上**没有** `.count()` 终端——计数要走顶层 `.aggregate((a) => ({ total: a.count() }))`，
+ * 单条 SQL 的 COUNT(*)；`count()` 只在 include() 回调里作为 to-many 关系归约器出现。
+ * 分组聚合走 .groupBy(...).aggregate(...)。
  */
 @Injectable()
 export class PrismaService implements OnModuleInit, OnModuleDestroy {
